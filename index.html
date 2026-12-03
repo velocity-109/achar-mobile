@@ -1,0 +1,1282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Arrow Chart Testing (Mobile)</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --dim:#777; --mid:#aaa; --line:#c8c8c8; --faint:#464646; --hover:#282828; --accent:#fff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body {
+    background:var(--bg); color:var(--fg);
+    font:14px/1.2 Consolas, "Courier New", monospace;
+    display:flex; flex-direction:column; overflow:hidden; user-select:none;
+  }
+  button {
+    font:inherit; color:var(--fg); background:transparent; cursor:pointer;
+    border:1px solid var(--line); border-radius:0; padding:6px 10px; white-space:nowrap;
+  }
+  button:hover { border-color:var(--accent); background:var(--hover); }
+  button.on { background:var(--accent); color:var(--bg); }
+  #audioname { color:var(--mid); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:42ch; }
+  button:focus-visible { outline:1px dashed var(--fg); outline-offset:2px; }
+  header { border-bottom:1px solid var(--faint); padding:6px 8px; display:flex; flex-direction:column; gap:6px; }
+  .row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+  .gap { width:12px; }
+  .spacer { flex:1; }
+  .step { display:flex; align-items:center; gap:4px; color:var(--dim); margin-right:14px; }
+  .step b { min-width:5ch; text-align:center; color:var(--fg); font-weight:normal; }
+  .step button { padding:6px 9px; }
+  canvas { flex:1; min-height:0; width:100%; display:block; touch-action:none; outline:none; -webkit-tap-highlight-color:transparent; }
+  canvas:focus, canvas:focus-visible { outline:none; }
+  footer {
+    border-top:1px solid var(--faint); padding:7px 10px; color:var(--mid);
+    display:flex; justify-content:space-between; gap:16px; font-size:13px;
+  }
+  footer span { white-space:nowrap; }
+  footer span:last-child { color:var(--dim); text-align:right; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  body.play header, body.play footer { display:none; }
+  #drop { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    background:var(--bg); opacity:.92; font-size:22px; border:2px dashed var(--fg); z-index:5; }
+  #drop.show { display:flex; }
+
+  #settings { position:fixed; inset:0; background:var(--bg); overflow:auto; padding:22px 26px 40px; display:none; z-index:10; }
+  #settings.open { display:block; }
+  #library { position:fixed; inset:0; background:var(--bg); overflow:auto; padding:22px 26px 40px; display:none; z-index:10; }
+  #library.open { display:block; }
+  #library h1 { font-size:22px; font-weight:normal; margin:0 0 4px; }
+  #library .item { display:block; width:100%; max-width:640px; text-align:left; margin:10px 0; padding:12px 16px; }
+  #library .item b { font-weight:normal; font-size:18px; }
+  #library .item span { display:block; color:var(--mid); margin-top:4px; }
+  #settings h1 { font-size:22px; font-weight:normal; margin:0; }
+  .shead { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--faint); padding-bottom:14px; margin-bottom:8px; }
+  .cols { display:flex; flex-wrap:wrap; gap:10px 60px; }
+  .col { min-width:320px; flex:1; max-width:560px; }
+  .col h2 { font-size:14px; font-weight:normal; margin:18px 0 6px; color:var(--fg); letter-spacing:.08em; }
+  .srow { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin:10px 0; min-height:32px; }
+  .srow > label { width:160px; color:var(--mid); }
+  .seg { display:flex; gap:4px; }
+  .val { min-width:6ch; text-align:center; }
+  .hint { color:var(--dim); font-size:12px; }
+  .keys { display:grid; grid-template-columns:70px 120px 120px; gap:8px; align-items:center; margin-top:8px; }
+  .keys span { color:var(--mid); }
+  .keys2 { display:grid; grid-template-columns:130px 170px; gap:8px; align-items:center; margin-top:8px; }
+  .keys2 span { color:var(--mid); }
+
+  /* ---- mobile ---- */
+  html, body { height:100%; height:100dvh; overscroll-behavior:none; -webkit-text-size-adjust:100%; -webkit-touch-callout:none; touch-action:manipulation; }
+  body { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  button { min-height:40px; padding:8px 12px; -webkit-tap-highlight-color:transparent; }
+  button:hover { background:transparent; border-color:var(--line); }
+  button.on:hover { background:var(--accent); }
+  header .row { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  header .row::-webkit-scrollbar { display:none; }
+  header .row > * { flex:0 0 auto; }
+  header .spacer { flex:0 0 4px; }
+  .step button { padding:8px 14px; }
+  .step { margin-right:10px; }
+  #audioname { max-width:30ch; }
+  body:not(.more) header .more { display:none; }
+  footer { font-size:12px; padding:5px 10px; }
+  footer { flex-direction:column; gap:2px; }
+  footer span { white-space:normal !important; }
+  footer span:last-child { text-align:left; }
+  #settings, #library { padding:14px 14px 40px; }
+  .cols { flex-direction:column; gap:0; }
+  .col { min-width:0; max-width:none; width:100%; flex:none; }
+  #library .item, #library .item span { white-space:normal; }
+  .srow > label { width:130px; }
+  .seg { flex-wrap:wrap; }
+  #library .item { max-width:none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <button id="b-tool" data-act="tool">Tool: Place</button>
+    <button data-act="test">Test</button>
+    <button data-act="testhere">Test here</button>
+    <button data-act="preview" id="b-preview">Play</button>
+    <button data-act="library">Library</button>
+    <button data-act="settings">Settings</button>
+    <button data-act="more" id="b-more">More</button>
+  </div>
+  <div class="row more">
+    <button data-act="new">New</button>
+    <button data-act="open">Open</button>
+    <button data-act="save">Save</button>
+    <button data-act="saveas">Save As</button>
+    <button data-act="sfx" id="b-sfx"></button>
+    <button data-act="theme" id="b-theme"></button>
+  </div>
+  <div class="row more">
+    <span class="step">BPM <button data-act="bpm-">-</button><b id="v-bpm"></b><button data-act="bpm+">+</button></span>
+    <span class="step">Steps/beat <button data-act="spb-">-</button><b id="v-spb"></b><button data-act="spb+">+</button></span>
+    <span class="step">Length <button data-act="len-">-</button><b id="v-len"></b><button data-act="len+">+</button></span>
+  </div>
+  <div class="row more">
+    <button data-act="audio">Import audio</button>
+    <button data-act="audio-remove" id="b-aremove">Remove</button>
+    <span id="audioname"></span>
+    <span class="step" style="margin-left:10px">Audio offset (ms) <button data-act="aoff-">-</button><b id="v-aoff"></b><button data-act="aoff+">+</button></span>
+  </div>
+</header>
+<canvas id="cv"></canvas>
+<footer><span id="info"></span><span id="hint"></span></footer>
+<input type="file" id="file" accept=".achar,.txt,text/plain" hidden>
+<input type="file" id="audiofile" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus" hidden>
+<div id="drop">Drop an .achar file to open it</div>
+<div id="settings"></div>
+<div id="library"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ======================================================================
+   Chart model + .achar format (identical to the Windows version)
+     .  empty        o  arrow (tap or long-note head)
+     |  long note continues: one '|' for every step the head is held below it
+   ====================================================================== */
+const LANES = 4, MAXLEN = 8192, EMPTY = 0, HEAD = 1, BODY = 2;
+const LANE_NAMES = ['LEFT', 'UP', 'DOWN', 'RIGHT'];
+const SPB = [1, 2, 3, 4, 6, 8, 12, 16];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function newChart() {
+  const c = { name: 'Untitled', bpm: 120, spb: 4, length: 0, rows: [], fileName: '', handle: null, dirty: false, audio: '', audioOffset: 0, bass: [] };
+  setLength(c, 64);
+  return c;
+}
+function setLength(c, n) {
+  n = clamp(n | 0, 1, MAXLEN);
+  while (c.rows.length < n) c.rows.push(new Uint8Array(LANES));
+  c.rows.length = n;
+  c.length = n;
+  if (c.bass) c.bass = c.bass.filter(b => b < n);       // markers past the end go
+  for (let r = 0; r < n; r++)            // a cut-off long note never leaves a headless body
+    for (let l = 0; l < LANES; l++)
+      if (c.rows[r][l] === BODY && (r === 0 || c.rows[r - 1][l] === EMPTY)) c.rows[r][l] = EMPTY;
+}
+const lastNote = c => { for (let r = c.rows.length - 1; r >= 0; r--) for (let l = 0; l < LANES; l++) if (c.rows[r][l]) return r; return -1; };
+const noteCount = c => { let n = 0; for (const row of c.rows) for (let l = 0; l < LANES; l++) if (row[l] === HEAD) n++; return n; };
+const holdCount = c => { let n = 0; for (let r = 0; r + 1 < c.rows.length; r++) for (let l = 0; l < LANES; l++) if (c.rows[r][l] === HEAD && c.rows[r + 1][l] === BODY) n++; return n; };
+const stepSec = c => 60 / (c.bpm * c.spb);
+function headRow(c, r, l) {
+  while (r >= 0 && c.rows[r][l] === BODY) r--;
+  return r >= 0 && c.rows[r][l] === HEAD ? r : -1;
+}
+function holdEnd(c, h, l) {
+  let e = h;
+  while (e + 1 < c.length && c.rows[e + 1][l] === BODY) e++;
+  return e;
+}
+function removeNoteAt(c, r, l) {
+  const h = headRow(c, r, l);
+  if (h < 0) return false;
+  const e = holdEnd(c, h, l);
+  for (let i = h; i <= e; i++) c.rows[i][l] = EMPTY;
+  return true;
+}
+// Gives the note headed at h a tail down to row `end` (end <= h = plain tap).
+// The tail stops short of the next note in the lane. Returns whether it changed.
+function setHoldEnd(c, h, l, end) {
+  if (h < 0 || h >= c.length || c.rows[h][l] !== HEAD) return false;
+  const old = holdEnd(c, h, l);
+  for (let i = h + 1; i <= old; i++) c.rows[i][l] = EMPTY;
+  end = clamp(end, h, c.length - 1);
+  let e = h;
+  while (e + 1 <= end && c.rows[e + 1][l] === EMPTY) e++;
+  for (let i = h + 1; i <= e; i++) c.rows[i][l] = BODY;
+  return e !== old;
+}
+function encode(c) {
+  const out = [
+    'ACHAR 2',
+    '# Arrow Chart Testing chart file',
+    '# Each line below the --- is one step. Columns: LEFT UP DOWN RIGHT',
+    '# .  empty step',
+    '# o  arrow (tap, or the start of a long note)',
+    '# |  long note continues: the o is held for as many steps as there are | under it',
+    '# Lines starting with # are ignored.',
+    'name=' + c.name, 'bpm=' + c.bpm, 'stepsPerBeat=' + c.spb, 'length=' + c.length,
+  ];
+  if (c.audio) out.push('audio=' + c.audio, 'audioOffset=' + (c.audioOffset | 0));   // only written when a song is attached
+  for (const b of c.bass || []) out.push('bass=' + b);
+  out.push('---');
+  const measure = c.spb * 4;
+  for (let r = 0; r < c.length; r++) {
+    if (r % measure === 0) out.push('# measure ' + (r / measure + 1));
+    let s = '';
+    for (let l = 0; l < LANES; l++) s += c.rows[r][l] === HEAD ? 'o' : c.rows[r][l] === BODY ? '|' : '.';
+    out.push(s);
+  }
+  return out.join('\r\n') + '\r\n';
+}
+function parseChart(text) {
+  text = text.replace(/^﻿/, '');
+  const c = { name: 'Untitled', bpm: 120, spb: 4, length: 0, rows: [], fileName: '', handle: null, dirty: false, audio: '', audioOffset: 0, bass: [] };
+  let declared = 0, seenHeader = false, inGrid = false;
+  const rows = [];
+  for (const raw of text.split('\n')) {
+    const t = raw.trim();
+    if (t === '' || t.startsWith('#')) continue;
+    if (!seenHeader) {
+      if (!t.toUpperCase().startsWith('ACHAR')) throw new Error("This doesn't look like an .achar file (missing ACHAR header).");
+      seenHeader = true; continue;
+    }
+    if (!inGrid) {
+      if (t.startsWith('---')) { inGrid = true; continue; }
+      const i = t.indexOf('=');
+      if (i < 0) continue;
+      const k = t.slice(0, i).trim().toLowerCase(), v = t.slice(i + 1).trim();
+      if (k === 'name') c.name = v;
+      else if (k === 'bpm') { const f = parseFloat(v); if (!isNaN(f)) c.bpm = Math.round(f); }
+      else if (k === 'stepsperbeat') { const n = parseInt(v, 10); if (!isNaN(n)) c.spb = n; }
+      else if (k === 'length') { const n = parseInt(v, 10); if (!isNaN(n)) declared = n; }
+      else if (k === 'audio') c.audio = v;
+      else if (k === 'bass') { const n = parseInt(v, 10); if (!isNaN(n) && n >= 0 && n < MAXLEN && !c.bass.includes(n)) { c.bass.push(n); c.bass.sort((a, b) => a - b); } }
+      else if (k === 'audiooffset') { const n = parseInt(v, 10); if (!isNaN(n)) c.audioOffset = clamp(n, -30000, 30000); }
+      continue;
+    }
+    const row = new Uint8Array(LANES);
+    const chars = Array.from(t);
+    for (let l = 0; l < LANES && l < chars.length; l++) {
+      const ch = chars[l];
+      if ('.-_0 '.includes(ch)) continue;
+      if (ch === '|') {                      // continues the note above; stray one = plain arrow
+        const prev = rows[rows.length - 1];
+        row[l] = prev && prev[l] !== EMPTY ? BODY : HEAD;
+      } else row[l] = HEAD;
+    }
+    rows.push(row);
+  }
+  if (!seenHeader) throw new Error('The file is empty.');
+  c.bpm = clamp(c.bpm, 20, 400);
+  c.spb = clamp(c.spb, 1, 16);
+  c.rows = rows;
+  setLength(c, Math.max(declared, rows.length));
+  return c;
+}
+
+/* ======================================================================
+   Settings (saved in localStorage when the browser allows it)
+   ====================================================================== */
+const THEMES = ['Dark', 'Light', 'Balanced', 'Color'], THEME_SHORT = ['Dark', 'Light', 'Gray', 'Color'];
+const THEME_BG = [0, 255, 88, 18], THEME_FG = [255, 0, 238, 240];
+const THEME_COLOR = 3;
+const COLOR_BG = [18, 20, 32], COLOR_FG = [240, 242, 255];
+const LANE_RGB = [[194, 75, 153], [46, 232, 107], [0, 212, 255], [249, 57, 63]];   // left, up, down, right
+const JUDGE_RGB = { PERFECT: [255, 216, 74], GOOD: [94, 224, 138], BAD: [255, 159, 67], MISS: [255, 93, 93], DROPPED: [255, 93, 93], HOLD: [122, 215, 255] };
+
+/* The buttons along the top, each with a rebindable key. `step` = repeats while held and takes Shift as x10. */
+const ED = [
+  { id: 'new',      label: 'New',          act: 'new',      def: { code: 'KeyN', shift: true } },
+  { id: 'open',     label: 'Open',         act: 'open',     def: { code: 'KeyO', ctrl: true } },
+  { id: 'save',     label: 'Save',         act: 'save',     def: { code: 'KeyS', ctrl: true } },
+  { id: 'saveas',   label: 'Save As',      act: 'saveas',   def: { code: 'KeyS', ctrl: true, shift: true } },
+  { id: 'test',     label: 'Test',         act: 'test',     def: { code: 'Space' } },
+  { id: 'testhere', label: 'Test here',    act: 'testhere', def: { code: 'Enter' } },
+  { id: 'bpm-',     label: 'BPM -',        act: 'bpm-',     def: { code: 'BracketLeft' },  step: true },
+  { id: 'bpm+',     label: 'BPM +',        act: 'bpm+',     def: { code: 'BracketRight' }, step: true },
+  { id: 'spb-',     label: 'Steps/beat -', act: 'spb-',     def: { code: 'Comma' },  step: true },
+  { id: 'spb+',     label: 'Steps/beat +', act: 'spb+',     def: { code: 'Period' }, step: true },
+  { id: 'len-',     label: 'Length -',     act: 'len-',     def: { code: 'Minus' },   step: true },
+  { id: 'len+',     label: 'Length +',     act: 'len+',     def: { code: 'Equal' },   step: true },
+  { id: 'sfx',      label: 'SFX on/off',   act: 'sfx',      def: { code: 'KeyM' } },
+  { id: 'theme',    label: 'Theme',        act: 'theme',    def: { code: 'KeyT' } },
+  { id: 'settings', label: 'Settings',     act: 'settings', def: { code: 'F2' } },
+  { id: 'audio',    label: 'Import audio', act: 'audio',    def: { code: 'KeyI' } },
+  { id: 'preview',  label: 'Play / Stop',  act: 'preview',  def: { code: 'KeyP' } },
+  { id: 'library',  label: 'Library',      act: 'library',  def: { code: 'KeyB' } },
+];
+const ED_BASE = 100;                                   // bindSlot values from here up are editor actions
+const defaultEd = () => { const o = {}; for (const e of ED) o[e.id] = { code: e.def.code, ctrl: !!e.def.ctrl, shift: !!e.def.shift }; return o; };
+const SHAPES = ['Diamond', 'Square', 'Arrow', 'Circle', 'Bar'];
+const TIMING = ['Strict', 'Normal', 'Lenient'], TIMING_SCALE = [0.7, 1.0, 1.4];
+const DEFAULTS = {
+  theme: 0, shape: 0, extreme: false, direction: 0, timing: 1, speed: 5, offset: 0,
+  sfx: true, hit: true, metro: false, showMs: true,
+  massKey: 'Shift',          // hold while dragging in the editor to mass place/delete
+  ed: defaultEd(),
+  keys: [['ArrowLeft', 'KeyA'], ['ArrowUp', 'KeyW'], ['ArrowDown', 'KeyS'], ['ArrowRight', 'KeyD']],
+};
+let S = JSON.parse(JSON.stringify(DEFAULTS));
+const STORE = 'arrow-chart-testing-settings';
+function loadSettings() {
+  try {
+    const o = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (!o || typeof o !== 'object') return;
+    const num = (k, a, b) => { if (Number.isFinite(o[k])) S[k] = clamp(Math.round(o[k]), a, b); };
+    num('theme', 0, 3); num('shape', 0, 4); num('direction', 0, 1); num('timing', 0, 2); num('speed', 1, 10); num('offset', -200, 200);
+    for (const k of ['sfx', 'hit', 'metro', 'showMs', 'extreme']) if (typeof o[k] === 'boolean') S[k] = o[k];
+    if (typeof o.massKey === 'string' && (o.massKey === '' || massBindable(o.massKey))) S.massKey = normMass(o.massKey);
+    if (o.ed && typeof o.ed === 'object')
+      for (const e of ED) { const b = o.ed[e.id]; if (b && typeof b === 'object' && (b.code === '' || (typeof b.code === 'string' && edBindable(b.code)))) S.ed[e.id] = { code: b.code, ctrl: !!b.ctrl, shift: !!b.shift }; }
+    if (Array.isArray(o.keys) && o.keys.length === LANES)
+      S.keys = o.keys.map((p, l) => [0, 1].map(s => (Array.isArray(p) && typeof p[s] === 'string' && bindable(p[s])) ? p[s] : (Array.isArray(p) && p[s] === '' ? '' : DEFAULTS.keys[l][s])));
+  } catch (e) { /* storage unavailable: run with defaults */ }
+}
+function saveSettings() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* ignore */ } }
+function bindable(code) {
+  return !!code && !/^(Escape|Shift|Control|Alt|Meta|OS|CapsLock|NumLock|ScrollLock|ContextMenu|F5|F11|F12)/.test(code);
+}
+const MASS_SLOT = 8;
+const edBindable = code => bindable(code) && !/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End|Delete)$/.test(code);   // those scroll the grid / clear a slot
+function edMatch(code, ctrl, shift) {
+  for (const e of ED) { const b = S.ed[e.id]; if (b.code && b.code === code && !!b.ctrl === ctrl && !!b.shift === shift) return { e, big: false }; }
+  if (shift) for (const e of ED) { const b = S.ed[e.id]; if (e.step && b.code && b.code === code && !!b.ctrl === ctrl && !b.shift) return { e, big: true }; }
+  return null;
+}
+function assignEd(id, b) {                              // a combination that's already taken moves to the new action
+  for (const e of ED) { const o = S.ed[e.id]; if (o.code === b.code && !!o.ctrl === !!b.ctrl && !!o.shift === !!b.shift) S.ed[e.id] = { code: '', ctrl: false, shift: false }; }
+  S.ed[id] = b;
+}
+const bindName = b => (!b || !b.code) ? '(none)' : (b.ctrl ? 'Ctrl+' : '') + (b.shift ? 'Shift+' : '') + keyName(b.code);
+const normMass = code => code.replace(/^(Shift|Control)(Left|Right)$/, '$1');
+function massBindable(code) { return /^(Shift|Control)(Left|Right)?$/.test(code) || bindable(code); }
+let mtool = 'place';
+function massHeld(e) {
+  if (mtool === 'mass') return true;
+  const k = S.massKey;
+  if (!k) return false;
+  if (k === 'Shift') return e.shiftKey || held.has('ShiftLeft') || held.has('ShiftRight');
+  if (k === 'Control') return e.ctrlKey || held.has('ControlLeft') || held.has('ControlRight');
+  return held.has(k);
+}
+function assignKey(slot, code) {
+  for (const p of S.keys) for (let s = 0; s < 2; s++) if (p[s] === code) p[s] = '';
+  S.keys[slot >> 1][slot & 1] = code;
+}
+function laneForCode(code) { for (let l = 0; l < LANES; l++) if (S.keys[l].includes(code) && code) return l; return -1; }
+function keyName(code) {
+  if (!code) return '(none)';
+  if (code === 'Control') return 'Ctrl';
+  const named = { BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Minus: '-', Equal: '=', Slash: '/', Semicolon: ';', Quote: "'", Backquote: '`', Backslash: '\\' };
+  if (named[code]) return named[code];
+  return code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Arrow/, '').replace(/^Numpad/, 'Num ').replace(/([a-z])([A-Z])/g, '$1 $2');
+}
+const winPerfect = () => 0.050 * TIMING_SCALE[S.timing];
+const winGood = () => 0.100 * TIMING_SCALE[S.timing];
+const winHit = () => 0.150 * TIMING_SCALE[S.timing];
+
+/* Every colour is a gray level: 0 = background, 255 = foreground. */
+function gray(g, lane = -1) {
+  if (S.theme === THEME_COLOR) {                       // tinted range; notes take their lane's colour
+    const t = lane >= 0 && lane < LANES ? LANE_RGB[lane] : COLOR_FG, k = clamp(g, 0, 255) / 255;
+    return `rgb(${COLOR_BG.map((b, i) => Math.round(b + (t[i] - b) * k)).join(',')})`;
+  }
+  const bg = THEME_BG[S.theme], fg = THEME_FG[S.theme], v = Math.round(bg + (fg - bg) * g / 255);
+  return `rgb(${v},${v},${v})`;
+}
+function judgeColor(word) { const c = S.theme === THEME_COLOR && JUDGE_RGB[word]; return c ? `rgb(${c.join(',')})` : gray(255); }
+function applyTheme() {
+  const r = document.documentElement.style;
+  r.setProperty('--bg', gray(0)); r.setProperty('--fg', gray(255)); r.setProperty('--dim', gray(120));
+  r.setProperty('--accent', S.theme === THEME_COLOR ? '#62d0ff' : gray(255));
+  r.setProperty('--mid', gray(170)); r.setProperty('--line', gray(200)); r.setProperty('--faint', gray(70)); r.setProperty('--hover', gray(40));
+  document.getElementById('b-theme').textContent = 'Theme: ' + THEME_SHORT[S.theme];
+  invalidate();
+}
+
+/* ======================================================================
+   Sound effects (Web Audio, created on the first click / key press)
+   ====================================================================== */
+let actx = null;
+function audio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = false; } }
+  if (actx && actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freq, ms) {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  o.type = 'square'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.06, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + ms / 1000 + 0.02);
+}
+
+/* ======================================================================
+   App state
+   ====================================================================== */
+let chart = newChart();
+const HINTS = { place: 'tap: arrow | drag down: long note | tap an arrow: remove', mass: 'drag across cells to place or delete many', scroll: 'drag to scroll the chart' };
+let topRow = 0, hoverRow = -1, hoverLane = -1;
+let mode = 'edit';                 // edit | play | results
+let P = null;                      // current play session
+let dragging = false, dragLane = 0, dragHead = 0, erasing = false;
+let massing = false, massPlace = true, lastR = 0, lastL = 0;   // hold the mass key while dragging
+let needDraw = true;
+const held = new Set();
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0;
+const invalidate = () => { needDraw = true; };
+const ROW_H = 30, GRID_TOP = 28;
+
+/* ---- built-in chart library (no download needed) ---- */
+const LIBRARY = [{"title": "manifest", "file": "manifest.achar", "text": "ACHAR 2\n# Arrow Chart Testing chart file\n# Each line below the --- is one step. Columns: LEFT UP DOWN RIGHT\n# .  empty step\n# o  arrow (tap, or the start of a long note)\n# |  long note continues: the o is held for as many steps as there are | under it\n# Lines starting with # are ignored.\nname=manifest\nbpm=400\nstepsPerBeat=4\nlength=1808\naudio=run.mp3\naudioOffset=0\n---\n# measure 1\no.o.\n.o..\n.o..\nooo.\no.o.\nooo.\nooo.\no...\nooo.\nooo.\n..o.\n..oo\n.ooo\n.|.o\noooo\n|o|o\n# measure 2\n|oo.\n.oo.\n.ooo\n.oo.\no.o.\n|ooo\n||oo\n|ooo\n.o..\n.o..\n.oo.\n..o.\n.oo.\noooo\nooo|\nooo|\n# measure 3\nooo|\nooo|\n.oo|\n.oo|\n.oo|\n.oo|\n.o.|\n...|\no.o|\no.o|\nooo|\nooo|\n.oo.\n.oo.\no.o.\no..o\n# measure 4\no.oo\noo|o\noo|o\no.|o\n|ooo\n||oo\n||oo\noooo\noooo\noooo\noooo\n.oo|\n.oo|\n.|o.\n.|o.\n.|o.\n# measure 5\n.o..\n.o.o\noo.|\n|o.|\n|o.o\n|o.o\n|o.o\n..oo\n..oo\n.ooo\n.ooo\no.oo\no...\no...\no.o.\no.o.\n# measure 6\n|.o.\n|.o.\n..o.\no.o.\no.o.\n.oo.\n.oo.\n.oo.\n.oo.\n.oo.\n.o.o\n.o.o\n.o.o\n..oo\n..oo\n..oo\n# measure 7\n..oo\n...o\n...o\n...o\no...\no.oo\nooo.\noo..\no...\no...\no...\no...\n...o\n...o\n.o.o\n.ooo\n# measure 8\n..oo\n..oo\n..oo\n...o\n.o..\n.o..\n.oo.\nooo.\nooo.\nooo.\noo.o\noo.o\no.o.\nooo.\n.oo.\n.oo.\n# measure 9\n.oo.\n..o.\n..o.\n..o.\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 10\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 11\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 12\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 13\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 14\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 15\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 16\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 17\n....\n....\n....\n....\no..o\n.o.|\n.o.|\n.oo|\n.oo|\n.oo|\n.oo|\nooo|\n|oo.\n|oo.\n|.oo\n|.oo\n# measure 18\n|.oo\n..oo\n..oo\n..oo\n.ooo\noooo\noooo\noooo\nooo.\nooo.\nooo.\no.o.\no.oo\no.o|\no.o|\no.o.\n# measure 19\n.oo.\n.oo.\n.oo.\n..oo\n..o|\n..o|\n..o|\noo.|\n|o.|\n|o.|\n|o..\n.oo.\n.oo.\n.oo.\n.oo.\nooo.\n# measure 20\n|oo.\n|oo.\n|oo.\n|.oo\n|.oo\n.ooo\no|oo\n.|oo\n.|oo\n.ooo\noooo\n|ooo\noooo\n.ooo\n.ooo\n.ooo\n# measure 21\noo.o\noo.o\no|.o\no|.o\no|.o\no|.o\no|.|\no...\no..o\noooo\n.o.o\no..o\noooo\no...\n|...\n|...\n# measure 22\n|.o.\n|o..\n.o.o\n.oo.\n.oo.\no.o.\nooo.\noo..\n.o..\noo..\no..o\no..|\no..|\n.o.|\n..o.\n..o.\n# measure 23\n..o.\n..o.\no..o\n|o.o\n|o.o\n|ooo\n|ooo\n|o.o\n.ooo\n.o|o\noooo\noo..\nooo.\nooo.\noooo\noo.|\n# measure 24\noo.o\nooo|\nooo|\no|o|\no|o|\no|o|\no|o|\no|o.\no|.o\noooo\noo|o\noo|o\noo|o\noo.o\noo.o\noooo\n# measure 25\noooo\noooo\n.o.o\n.o.o\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 26\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 27\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 28\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 29\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 30\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 31\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 32\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 33\n....\n....\n....\n....\noo..\noo..\no|..\noo..\nooo.\n|o|o\n||o|\n|o|.\noo|.\n|o|.\noo..\noo..\n# measure 34\n..oo\no.oo\n..oo\n..o.\n.ooo\n..o|\n..oo\noooo\n||oo\n|.oo\n|..o\n|..o\n.ooo\n..|o\n..oo\n..oo\n# measure 35\n....\n...o\n...o\n.o.o\no|oo\n||oo\n|.oo\n|.o.\n|oo.\n.oo.\n.o..\noo..\noo..\noo..\no.oo\noo||\n# measure 36\no|.|\n||.|\n.|.|\no.oo\noo||\noo|.\noo..\n.o.o\n.oo|\n..o.\n..o.\no.oo\n|.oo\n|o.o\n||.o\n||.o\n# measure 37\n|...\n....\n..oo\n.oo.\noo..\no...\no...\no..o\noo.|\n|o.|\n|.o|\n|.o.\n|.oo\n...o\n..oo\nooo.\n# measure 38\no...\no...\noo..\n.o.o\n.oo|\n..o.\no.oo\n|..o\n|..o\n|o.o\n||.o\n..o.\n.oo.\n.o..\no.o.\noo|o\n# measure 39\n.o||\n.o..\n..o.\n..o.\noooo\n|o.o\n|o.o\n|.oo\n|oo.\n|oo.\n|ooo\n|oo.\n|oo.\n.oo.\n.oo.\n..|.\n# measure 40\n.o|o\noo|o\no||o\noo|.\n.oo.\noooo\n|oo.\n|o|.\n|.|.\n|.|.\n.o|.\n.o|o\n.oo|\noo.|\no|o|\no|..\n# measure 41\noooo\noo.o\no|oo\no||o\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 42\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 43\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 44\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 45\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 46\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 47\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 48\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 49\n....\n....\n....\n....\noooo\noooo\noooo\noooo\noooo\nooo.\n..oo\noooo\n||oo\n||oo\noo..\noooo\n# measure 50\noooo\noooo\noooo\noooo\noooo\noooo\nooo|\nooo|\nooo|\nooo|\noooo\noo|o\noo|o\no.oo\noooo\no|oo\n# measure 51\no|oo\no|oo\n.ooo\n.ooo\noooo\n|ooo\n|.o.\no...\nooo.\noooo\nooo|\nooo|\nooo|\nooo|\nooo|\nooo|\n# measure 52\nooo|\nooo|\nooo|\nooo|\nooo|\nooo|\noo.o\no.oo\noooo\no|oo\no|oo\n.ooo\noooo\noooo\noooo\noooo\n# measure 53\noooo\noooo\noooo\noooo\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 54\n....\n....\n....\n....\n....\n....\n....\n....\no...\noo..\noo..\nooo.\n..oo\noooo\n||.o\n.|..\n# measure 55\n.ooo\n.|o|\n.|.|\n.|.|\n...o\n...o\n...o\n..oo\n..|.\n..|.\n..|.\n..|.\n..|.\n....\n....\n....\n# measure 56\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 57\n....\n....\n....\n....\no...\no...\noo..\noo..\nooo.\no.o.\nooo.\no|o.\no|o.\no|o.\no|.o\no..o\n# measure 58\noo.o\noooo\noooo\noooo\noo.o\noo.o\noo.o\noo..\nooo.\n.o|.\n.o|.\n.o|o\n.o.|\n.o.|\n.o.|\n.o..\n# measure 59\n..o.\n..o.\n.oo.\nooo.\n|ooo\n|oo.\n|o..\n|o..\n|o..\n|o..\noooo\no..o\no..o\noo.o\n.|.o\n.|oo\n# measure 60\n..|o\n..|o\n.ooo\noooo\no.oo\no.oo\no.oo\noooo\no|oo\no|oo\no.o.\no...\no...\no...\n.o..\n.oo.\n# measure 61\n.ooo\n..oo\n.ooo\n.ooo\n.ooo\nooo.\n|oo.\n|oo.\n|oo.\n|oo.\n|o.o\n|o..\n|oo.\n|oo.\n|oo.\n|oo.\n# measure 62\n.ooo\n.oo|\n.oo|\no.o|\no.o|\no.o|\no.o|\no.o|\nooo|\nooo|\noo.|\noo.|\noo.|\n.o..\n.o..\n..o.\n# measure 63\n..o.\n...o\noo.o\noooo\n.o.o\n.o.o\noo.o\n.o.o\n.ooo\no|oo\no|oo\n.ooo\n.ooo\n.ooo\n.ooo\n.ooo\n# measure 64\n.ooo\n.ooo\n..oo\no.oo\n|o..\n|o..\n|o..\n|ooo\n.o||\n.o||\n.o||\n.o.|\n.o..\nooo.\noooo\nooo.\n# measure 65\no.oo\nooo|\no.oo\n|oo.\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 66\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 67\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 68\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 69\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 70\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 71\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 72\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 73\n....\n....\n....\n....\no.oo\nooo.\n.ooo\nooo.\n..o.\n.oo.\n.o..\n.oo.\noooo\no.oo\no.oo\no.oo\n# measure 74\nooo|\nooo|\nooo|\noo||\noo||\noo||\noo||\noo|o\noooo\noo|o\noo|o\noo|.\noo|.\noo|o\nooo.\nooo.\n# measure 75\nooo.\nooo.\n.oo.\n.oo.\n.o.o\n.o.o\noo.o\n|o.o\n|ooo\n|ooo\n|ooo\n|ooo\n|.oo\n..oo\n..oo\no.oo\n# measure 76\no.oo\n|ooo\n||oo\n||oo\n||oo\n||oo\n||oo\n||oo\n||oo\n||o.\n|.o.\n..o.\n..o.\n..o.\n..oo\n.oo|\n# measure 77\nooo|\nooo|\nooo|\nooo|\nooo|\nooo|\nooo.\nooo.\noooo\nooo|\nooo|\nooo|\nooo|\nooo|\no.oo\no.o|\n# measure 78\nooo|\nooo.\nooo.\noo..\n.o.o\n.o.o\n.o.o\n.ooo\n.ooo\n.ooo\noooo\n|o.o\n|o.o\n|o.o\n|o.o\n|o.o\n# measure 79\n.o.o\n.ooo\n.ooo\n.o.o\no..o\no.oo\noooo\no|oo\no.oo\no.oo\noo.o\noo.o\noo.o\noo.o\n.o.o\n.ooo\n# measure 80\n.o|o\noo|o\noo|o\noo|o\noo|o\noo|o\noo|o\n.o|o\n.o|o\noooo\n|oo.\n|oo.\n|oo.\n|oo.\n|ooo\noooo\n# measure 81\noooo\nooo|\nooo|\nooo|\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 82\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 83\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 84\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 85\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 86\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 87\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 88\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 89\n....\n....\n....\n....\noooo\noooo\no..o\noooo\no|oo\no|oo\noooo\n|ooo\noooo\noooo\noooo\noooo\n# measure 90\noooo\n.ooo\noooo\n|ooo\n|ooo\n|ooo\n|ooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\n# measure 91\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noo|o\noo|o\nooo.\noooo\noooo\noooo\n# measure 92\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\n|ooo\noooo\noooo\n|ooo\noooo\n# measure 93\noooo\noooo\no.oo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\n# measure 94\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\noooo\no.oo\noo.o\nooo.\noooo\noooo\noooo\noooo\n# measure 95\noooo\noooo\noooo\noooo\noooo\noooo\noo.o\noooo\noooo\noooo\no|oo\no|oo\noooo\noooo\noooo\noooo\n# measure 96\noooo\noooo\noooo\noooo\noooo\no|oo\noooo\noooo\no.oo\noooo\noooo\no|oo\no|oo\noooo\noooo\noooo\n# measure 97\noooo\noooo\noooo\no|oo\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 98\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 99\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 100\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 101\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 102\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 103\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 104\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 105\n....\n....\n....\n....\noooo\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n# measure 106\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n||||\n# measure 107\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 108\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 109\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 110\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 111\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 112\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 113\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n"}, {"title": "tordbutt", "file": "tordbot-clanker.achar", "text": "ACHAR 2\n# Arrow Chart Testing chart file\n# Each line below the --- is one step. Columns: LEFT UP DOWN RIGHT\n# .  empty step\n# o  arrow (tap, or the start of a long note)\n# |  long note continues: the o is held for as many steps as there are | under it\n# Lines starting with # are ignored.\nname=tordbutt\nbpm=205\nstepsPerBeat=4\nlength=944\naudio=tordbot.mp3\naudioOffset=0\n---\n# measure 1\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 2\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 3\no...\n....\no...\n....\no...\n....\no...\n....\no...\n....\no...\n....\no...\n....\n...o\n....\n# measure 4\n..o.\n....\n..o.\n....\n..o.\n....\n..o.\n....\n..o.\n....\n..o.\n....\n..o.\n....\n.o..\n....\n# measure 5\n...o\n....\n...o\n....\n...o\n....\n...o\n....\n...o\n....\n...o\n....\n...o\n....\n..o.\n....\n# measure 6\n.o..\n....\n.o..\n....\n.o..\n....\n.o..\n....\n.o..\n....\n.o..\n....\n.o..\n....\no...\n....\n# measure 7\n.o..\n....\n...o\n....\n.o..\n....\n...o\n....\n.o..\n....\n...o\n....\n.o..\n....\no...\n....\n# measure 8\n..o.\n....\no...\n....\n..o.\n....\no...\n....\n..o.\n....\no...\n....\n..o.\n....\n.o..\n....\n# measure 9\no...\n....\n...o\n....\no...\n....\n...o\n....\no...\n....\n...o\n....\no...\n....\n..o.\n....\n# measure 10\n.o..\n....\n..o.\n....\n.o..\n....\n..o.\n....\n.o..\n....\n..o.\n....\n.o..\n....\n...o\n....\n# measure 11\n.o..\n.o..\no.o.\n|.|.\n...o\n....\no.o.\n...o\n.o..\n..o.\n....\no...\n.o..\n..o.\n...o\no...\n# measure 12\n..o.\n..o.\no..o\n|..|\n.o..\n..o.\no...\n...o\no...\n.o..\n...o\n....\noooo\n||||\n||||\n||||\n# measure 13\n...o\n...o\n.oo.\n.||.\no...\n...o\n.o..\n..o.\n.o..\n..o.\noo..\n...o\n...o\n.o..\no...\n..o.\n# measure 14\n.o..\n.o..\n..oo\n..||\n....\no...\noo..\n|oo.\n||oo\n|||o\n||||\n||||\n||||\n||||\n||||\n||||\n# measure 15\no..o\no..o\n.oo.\n.||.\no...\n..o.\n....\n.oo.\no..o\n.oo.\n....\n.o..\n..o.\n.o.o\no.o.\n...o\n# measure 16\no...\no...\n.ooo\n.|||\no...\n.o..\n...o\no...\n..o.\n.o..\n...o\no...\noooo\n||||\n|o|o\n||||\n# measure 17\no...\n.o..\no..o\n..o.\n....\no...\n.oo.\no..o\n.oo.\no...\n...o\no...\n|oo.\n.||o\n...|\noooo\n# measure 18\no.o.\n|.|.\n|.|.\n....\no...\noo..\nooo.\n|ooo\n||oo\n|||o\n||||\n||||\n||||\n||||\n||||\n||||\n# measure 19\no...\noo..\nooo.\n.ooo\n..oo\n..oo\n.oo.\nooo.\noo..\noo..\n.oo.\n.oo.\n..oo\n..oo\n..oo\n..o.\n# measure 20\no...\n|...\n.o..\n.|..\n...o\n...|\n..o.\n..|.\n.o..\n.|..\n..o.\n..|.\no...\n|...\n...o\n...|\n# measure 21\noo..\n|..o\n|o..\n|.o.\n|o..\n|..o\n|o..\n|.o.\n.o.o\no..|\n.o.|\n..o|\n.o.|\no..|\n.o.|\n..o|\n# measure 22\noooo\n.|..\n.|..\n.|..\no|oo\n.||.\n.||o\n.|||\no|||\n.|||\n.|||\n.|||\no|||\n||||\n||||\n||||\n# measure 23\noo..\n|o..\n|.o.\n|.o.\no..o\n|..o\n|.o.\n|.o.\noo..\n|o..\n|..o\n|..o\no.o.\n|.o.\n|o..\n|o..\n# measure 24\no.o.\n|...\n.o.o\n.|..\no..o\n...|\n.o.o\n.|..\no.o.\n..|.\no.o.\n|...\n.o.o\n...|\n.o.o\n.|..\n# measure 25\no...\n.o..\n..o.\n...o\n..o.\n.o..\no...\n.o..\n..o.\n...o\n..o.\n.o..\no...\n.o..\n..o.\n...o\n# measure 26\nooo.\n|||.\n|||.\n|||.\n|.o.\n|.|.\n|..o\n|o.|\n||..\n||o.\n|||.\n|||.\n||.o\n||o.\n|||.\n||.o\n# measure 27\noooo\no||o\no..o\n|..|\n.o..\n..o.\n.o..\n...o\no.o.\n|o|.\n...o\noooo\n|oo|\n|..|\n....\n....\n# measure 28\noo..\n|o..\n|.o.\n|.|.\no..o\n..o|\n.o.|\n.o.|\n.o..\n.|.o\no|..\n.|.o\n..o.\n..o.\n..o.\n..o.\n# measure 29\no...\n....\no...\n....\no...\n....\n..o.\n....\n.o..\n....\n.o..\n....\n.o..\n....\n...o\n....\n# measure 30\n..o.\n....\n..o.\n....\n..o.\n....\n.o..\n....\n...o\n....\n...o\n....\n...o\n....\no...\n....\n# measure 31\n.o..\n..o.\no...\n|...\n...o\n.o..\n...o\n..o.\n..|o\no...\n....\n.ooo\n....\n.o..\no..o\n..o.\n# measure 32\n.o.o\n.o.o\nooo.\n|.|.\n.o..\n...o\n.o..\n.|o.\noo|o\n.|.|\no...\n....\noooo\n||||\n||||\n||||\n# measure 33\no.o.\n....\n.o.o\n....\no.o.\n....\n.o.o\n....\no.o.\n....\n.o.o\n....\no.o.\n....\n.o.o\n....\n# measure 34\noooo\no|||\no|||\no|||\no|o|\no|||\no|||\no|||\no|oo\no|||\no|||\no|||\no|o|\no|||\no|||\no|||\n# measure 35\no.o.\n|.o.\n|o.o\n.|.|\no...\n..o.\n.o|.\n.||o\n.o.|\no...\n.o..\n.|.o\n.|o.\no...\n.oo.\n...o\n# measure 36\no..o\no..o\n.oo.\n.||.\n...o\n.o.|\no..|\n..o.\no.|.\n..|o\n.o..\no...\noooo\n.|.|\n.|.|\n.|.|\n# measure 37\noooo\n|...\n|...\n....\n....\noooo\n||.|\n.|.|\n.|..\n.|..\n....\noooo\n||||\n||||\n|.||\n|.|.\n# measure 38\n..|.\n..|.\n..|.\n..|.\n.o.o\n.|.|\no...\n..o.\n.o.o\n..o.\no...\n..o.\n.o..\n.|o.\n.||o\no|||\n# measure 39\no...\n|o..\n|.o.\n....\nooo.\n|||.\n|..o\n.o..\no.o.\n|..o\n|o..\n..oo\no.oo\n|.||\n|.||\n..||\n# measure 40\n.oo.\n.|o.\no|.o\n|..|\n.o..\no|..\n.|o.\n..|o\n.o..\n.|.o\n.|o.\n...o\n.oo.\n.|o.\n.|o.\n..o.\n# measure 41\noooo\noo|o\noo|o\n||.|\n..o.\n.o|.\no.|.\n|..o\n..o.\n..|o\n.o|.\no...\n.oo.\no||o\no.|o\n....\n# measure 42\no..o\n|o.|\n|.o|\nooo.\n|..o\n|o.|\noo.|\n|.o.\n|o.o\noo.|\n|.o|\n|...\noooo\nooo|\nooo|\nooo.\n# measure 43\no.o.\no.|.\no.|o\n|..|\n..o.\n.o|.\n.||o\no..|\n|.o.\n..|o\n.o|.\n.o..\n..o.\no.|o\no.|o\n....\n# measure 44\n.o..\no|o.\n.|.o\no...\n.ooo\no|..\n.|o.\no...\n.o..\n.|o.\n.|.o\no...\noooo\noooo\n||||\n||||\n# measure 45\noooo\n||||\n|oo|\n.||.\no...\n|o..\n|.o.\n..|.\no...\n|o..\n||.o\n...|\no...\n|.o.\n|o..\n...o\n# measure 46\n.o..\no|..\n.|o.\no.|.\n|ooo\n.|o.\n.|.o\no...\n.o..\n.|o.\n.||.\n..o.\noo.o\no|.o\no|.o\no..o\n# measure 47\noooo\n|o||\noo|o\n||.|\n..o.\n.o|.\n.||o\no.o|\n|.o.\n..|o\n..||\noo.|\n.|o.\no.|o\n|.|o\n.o..\n# measure 48\n...o\n..o|\n.o.|\n.|..\no..o\n|o.|\n||o|\n|o|o\no.|o\n.o||\n.|o|\no...\n.o.o\n.o.|\n.|.|\n.o..\n# measure 49\no.oo\n|.||\n|.||\n|..|\n..o.\no.|.\n..|o\n.o..\noooo\n.||.\n.o|.\n...o\n..o.\noo|.\n..|o\n..o.\n# measure 50\n.o..\no|..\n||o.\noo|o\n.o.|\no|..\n||oo\n..|o\n.o|o\no|..\n.|o.\n...o\noooo\no|oo\no|oo\no.oo\n# measure 51\noooo\n||||\n||||\n.|||\no...\n|o.o\n|.o.\n..o.\no.|.\n|o..\n||o.\n..|o\no..|\n|.o|\n|..o\n.o..\n# measure 52\n.o..\no|..\n||o.\n|.|o\n.o||\n.|o|\no|..\n..o.\n.o|.\n.||.\n.|oo\n.o|.\noo.o\no|.o\no|.o\no..o\n# measure 53\noooo\n||||\n||||\n||.|\no.oo\n|o|.\no.|.\n|..o\no.o.\n|o|.\n.||.\n.o..\n..oo\n..||\n..oo\no...\n# measure 54\n.o.o\n.|.|\n.|.|\n.|..\n..oo\n..||\no..|\n|...\n|..o\n|..|\n..o|\n..|.\noooo\n||||\n||||\n||||\n# measure 55\no...\noo..\n.oo.\n..oo\n...o\n...o\n...|\n...|\n...|\n...|\n...|\n...|\no.o.\n|.|.\no.o.\n|.|.\n# measure 56\no.o.\n|.|.\no.o.\n|.|.\no.o.\n|.|.\n.o..\n.o.o\n...o\n...|\n...|\n....\n....\no...\n.o..\n....\n# measure 57\n....\n....\n..o.\n..|.\n..|.\n..|.\n..o.\n.o..\no...\n.o..\n..o.\n...o\n..o.\n.o..\no...\n.o..\n# measure 58\n..o.\n...o\n..o.\n.o..\no...\n.o..\n..o.\n...o\n....\n..o.\n.o..\no...\n....\n....\n....\n....\n# measure 59\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n"}, {"title": "skiua", "file": "skiua.achar", "text": "ACHAR 1\n# Arrow Chart Testing chart file\n# Each line below the --- is one step. Columns: LEFT UP DOWN RIGHT\n# 'o' = arrow, '.' = empty. Lines starting with # are ignored.\nname=skiua\nbpm=110\nstepsPerBeat=4\nlength=144\n---\n# measure 1\no...\n.o..\no...\n...o\n..o.\n...o\n.oo.\n....\no..o\n.oo.\n..o.\n.o..\n.o.o\no.o.\n.oo.\no..o\n# measure 2\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 3\no...\no...\no...\no...\no...\no...\noo..\n.oo.\n..oo\n...o\n...o\n...o\n...o\n...o\n...o\n..oo\n# measure 4\n.oo.\noo..\no...\no...\no...\no...\no...\noo..\n.oo.\n..oo\n...o\n...o\n...o\n...o\n...o\n...o\n# measure 5\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n....\n# measure 6\noo..\n..o.\n...o\n....\no...\n...o\n..o.\n.o.o\no.o.\n.o.o\no.o.\n.o.o\no.o.\n.o.o\no.o.\n.o.o\n# measure 7\no.o.\n.o.o\no.oo\n.ooo\no..o\noo..\no.oo\no..o\no..o\n.ooo\no...\no.oo\no..o\noo.o\noo.o\n..oo\n# measure 8\n....\noooo\noooo\noooo\n.ooo\n.o.o\noo.o\noo..\nooo.\n..oo\n.ooo\noooo\noooo\n..oo\n....\n....\n# measure 9\noooo\noooo\n....\n....\noooo\noooo\n....\n....\noooo\n....\noooo\n....\noooo\n....\n....\n....\n"}];
+const libEl = document.getElementById('library');
+let libraryOpen = false;
+function openLibrary() {
+  stopPreview();
+  libraryOpen = true; libEl.classList.add('open');
+  libEl.innerHTML = '<h1>LIBRARY</h1><div class="hint" style="margin-bottom:14px">Built-in charts. Click one to open it. Songs aren\'t included: use Import audio to attach the song it names.</div>' +
+    LIBRARY.map((it, i) => {
+      let info = '';
+      try {
+        const c = parseChart(it.text), sec = stepSec(c);
+        info = `${c.bpm} BPM | ${noteCount(c)} arrows (${holdCount(c)} long) | ${fmtTime(c.length * sec)}` + (c.audio ? ` | song: ${c.audio}` : '');
+      } catch (e) { info = 'unreadable'; }
+      return `<button class="item" data-lib="${i}"><b>${it.title}</b><span>${info}</span></button>`;
+    }).join('') + '<div style="margin-top:16px"><button data-lib="back">Back</button></div>';
+}
+function closeLibrary() { libraryOpen = false; libEl.classList.remove('open'); invalidate(); }
+libEl.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const k = b.dataset.lib;
+  if (k === 'back') { closeLibrary(); return; }
+  const it = LIBRARY[+k];
+  if (it && confirmDiscard()) { closeLibrary(); openText(it.text, it.file); }
+});
+
+/* ---- imported song ---- */
+let audioBuf = null, waveEnv = null, audioNode = null;
+const AUDIO_RE = /\.(mp3|wav|ogg|oga|flac|m4a|aac|opus|weba)$/i;
+const isAudioFile = f => !!f && ((f.type || '').startsWith('audio/') || AUDIO_RE.test(f.name || ''));
+function resetAudio() { stopAudio(); audioBuf = null; waveEnv = null; }
+function stopAudio() { if (audioNode) { try { audioNode.stop(); } catch (e) { /* already stopped */ } try { audioNode.disconnect(); } catch (e) { /* ignore */ } audioNode = null; } }
+function buildEnvelope(buf) {                              // peak loudness, 200 values per second
+  const rate = 200, n = Math.ceil(buf.duration * rate) + 1, data = new Float32Array(n), per = buf.sampleRate / rate;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]), k = (i / per) | 0; if (v > data[k]) data[k] = v; }
+  }
+  let mx = 0; for (let i = 0; i < n; i++) if (data[i] > mx) mx = data[i];
+  if (mx > 0) for (let i = 0; i < n; i++) data[i] /= mx;
+  return { rate, data };
+}
+async function importAudioFile(f) {
+  const a = audio(); if (!a) { alert("This browser can't play audio."); return; }
+  try {
+    const buf = await a.decodeAudioData(await f.arrayBuffer());
+    audioBuf = buf; waveEnv = buildEnvelope(buf);
+    chart.audio = f.name; markDirty();
+  } catch (err) { alert("Couldn't read that audio file (" + f.name + "). MP3, WAV, OGG, FLAC and M4A usually work."); }
+}
+function removeAudio() { resetAudio(); chart.audio = ''; chart.audioOffset = 0; markDirty(); }
+const fmtTime = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+document.getElementById('audiofile').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f) importAudioFile(f);
+});
+
+function markDirty() { chart.dirty = true; updateChrome(); invalidate(); }
+function displayName() { return chart.fileName || 'Untitled.achar'; }
+function updateChrome() {
+  document.title = 'Arrow Chart Testing - ' + displayName() + (chart.dirty ? '*' : '');
+  document.getElementById('v-bpm').textContent = chart.bpm;
+  document.getElementById('v-spb').textContent = chart.spb;
+  document.getElementById('v-len').textContent = chart.length;
+  document.getElementById('b-sfx').textContent = 'SFX: ' + (S.sfx ? 'On' : 'Off');
+  document.getElementById('audioname').textContent = audioBuf ? `Song: ${chart.audio} (${fmtTime(audioBuf.duration)})`
+    : chart.audio ? `Needs song: ${chart.audio} - import it` : '(no song)';
+  document.getElementById('v-aoff').textContent = (chart.audioOffset > 0 ? '+' : '') + (chart.audioOffset || 0);
+  document.getElementById('b-aremove').style.display = chart.audio ? '' : 'none';
+  for (const b of document.querySelectorAll('header button[data-act]')) {        // show each button's key
+    const e = ED.find(x => x.act === b.dataset.act); if (!e) continue;
+    const k = S.ed[e.id] && S.ed[e.id].code ? bindName(S.ed[e.id]) : '';
+    b.title = k ? `Key: ${k}` : '';
+    if (e.act === 'test') b.textContent = 'Test';
+    else if (e.act === 'preview') b.textContent = prev ? 'Stop' : 'Play';
+    else if (e.act === 'testhere') b.textContent = 'Test here';
+  }
+  document.getElementById('hint').textContent = HINTS[mtool];
+  updateInfo();
+}
+function updateInfo() {
+  const sec = stepSec(chart);
+  let t = `${noteCount(chart)} arrows (${holdCount(chart)} long) | ${(chart.length * sec).toFixed(1)} s`;
+  if (hoverRow >= 0 && hoverRow < chart.length) t += ` | step ${hoverRow + 1}, beat ${Math.floor(hoverRow / chart.spb) + 1}, ${(hoverRow * sec).toFixed(2)} s`;
+  document.getElementById('info').textContent = t;
+}
+
+/* ======================================================================
+   Canvas drawing helpers
+   ====================================================================== */
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect();
+  W = Math.max(1, Math.floor(r.width)); H = Math.max(1, Math.floor(r.height));
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  invalidate();
+}
+function line(x1, y1, x2, y2, g, w = 1) {
+  ctx.strokeStyle = gray(g); ctx.lineWidth = w;
+  ctx.beginPath(); ctx.moveTo(x1, y1 + 0.5); ctx.lineTo(x2, y2 + 0.5); ctx.stroke();
+}
+function vline(x, y1, y2, g, w = 1) {
+  ctx.strokeStyle = gray(g); ctx.lineWidth = w;
+  ctx.beginPath(); ctx.moveTo(x + 0.5, y1); ctx.lineTo(x + 0.5, y2); ctx.stroke();
+}
+const rect = (x, y, w, h, g, lane = -1) => { ctx.fillStyle = gray(g, lane); ctx.fillRect(x, y, w, h); };
+// A diamond is a square turned 45 degrees. `half` is half its diagonal.
+// notes are drawn in the chosen shape (the function keeps its old name); `lane` points the arrow
+/* Bass: after a marker every lane shoots outward (the way its arrow points) and spirals back in:
+   fast at the start, slowing down exponentially. It only moves things, so timing never changes. */
+const BASS_DUR = 1.4, BASS_ANGLE = [Math.PI, -Math.PI / 2, Math.PI / 2, 0];
+function bassRadius(tau) {
+  if (tau <= 0 || tau >= BASS_DUR) return 0;
+  const out = 0.09;
+  if (tau < out) { const x = 1 - tau / out; return 1 - x * x; }
+  const u = (tau - out) / (BASS_DUR - out);
+  return Math.exp(-5 * u) * (1 - u ** 8);
+}
+function bassOffset(tau, lane, turns = 1.5) {
+  const r = bassRadius(tau);
+  if (!r) return [0, 0];
+  const u = Math.min(1, tau / BASS_DUR), spin = 2 * Math.PI * turns * (1 - Math.exp(-3 * u)) / (1 - Math.exp(-3));
+  const a = BASS_ANGLE[lane] + spin;
+  return [r * Math.cos(a), r * Math.sin(a)];
+}
+function bassTau(markers, sec, t) {
+  let best = -1;
+  for (const m of markers) { const d = t - m * sec; if (d >= 0 && d < BASS_DUR && (best < 0 || d < best)) best = d; }
+  return best;
+}
+let BASS_ZONE = 50;
+let hoverBass = -1;
+function bassRowAt(x, y) {
+  const { x0, top, bottom } = geom();
+  if (x < x0 - BASS_ZONE || x >= x0 || y < top || y >= bottom) return -1;
+  const r = topRow + Math.floor((y - top) / ROW_H);
+  return r < chart.length ? r : -1;
+}
+function shapePoly(shape, lane, cx, cy, h) {
+  let f;
+  switch (shape) {
+    case 1: f = [[-.78, -.78], [.78, -.78], [.78, .78], [-.78, .78]]; break;
+    case 4: f = [[-1.15, -.42], [1.15, -.42], [1.15, .42], [-1.15, .42]]; break;
+    case 3: f = Array.from({ length: 28 }, (_, i) => [.9 * Math.cos(2 * Math.PI * i / 28), .9 * Math.sin(2 * Math.PI * i / 28)]); break;
+    case 2: f = [[0, -1], [.95, .05], [.45, .05], [.45, .95], [-.45, .95], [-.45, .05], [-.95, .05]].map(([x, y]) =>
+        lane === 0 ? [y, -x] : lane === 2 ? [-x, -y] : lane === 3 ? [-y, x] : [x, y]); break;
+    default: f = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  }
+  return f.map(([x, y]) => [cx + Math.round(x * h), cy + Math.round(y * h)]);
+}
+function diamond(cx, cy, half, fill, ln, w = 1, lane = -1) {
+  const pts = shapePoly(S.shape, lane < 0 ? 1 : lane, cx, cy, half);
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  if (fill >= 0) { ctx.fillStyle = gray(fill, lane); ctx.fill(); }
+  if (ln >= 0) { ctx.strokeStyle = gray(ln, lane); ctx.lineWidth = w; ctx.lineJoin = 'miter'; ctx.stroke(); }
+}
+// Extreme Mechanics: receptors fly a figure eight, arrows sway in and settle on them (timing is unchanged)
+const EXTREME_PERIOD = 3;
+const extremeRecv = t => { const w = 2 * Math.PI / EXTREME_PERIOD; return [Math.sin(w * t), Math.sin(2 * w * t)]; };
+const extremeSway = dt => Math.sin(3.2 * dt) * Math.min(1, Math.abs(dt) / 0.8);
+const FONT = 'Consolas, "Courier New", monospace';
+function text(s, x, y, g, align = 'left', size = 16, weight = '') {
+  ctx.font = `${weight} ${size}px ${FONT}`.trim();
+  ctx.fillStyle = typeof g === 'string' ? g : gray(g); ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.fillText(s, x, y);
+}
+
+/* ======================================================================
+   Editor
+   ====================================================================== */
+function geom() {
+  const laneW = clamp((W - 110) / 4, 40, 110), x0 = Math.round((W - LANES * laneW) / 2);
+  BASS_ZONE = Math.max(20, Math.min(100, x0 - 2));
+  return { laneW, x0, top: GRID_TOP, bottom: H };
+}
+function cellAt(x, y) {
+  const { laneW, x0, top, bottom } = geom();
+  if (y < top || y >= bottom || x < x0 || x >= x0 + LANES * laneW) return null;
+  const row = topRow + Math.floor((y - top) / ROW_H), lane = Math.floor((x - x0) / laneW);
+  return row >= chart.length ? null : { row, lane };
+}
+function rowAtY(y) {
+  const r = y < GRID_TOP ? topRow - 1 : topRow + Math.floor((y - GRID_TOP) / ROW_H);
+  return clamp(r, 0, chart.length - 1);
+}
+/* ---- editor preview: a playhead sweeps down the chart with the song and (optionally) the metronome ---- */
+let prev = null;
+function startPreview() {
+  if (mode !== 'edit') return;
+  stopPreview();
+  const sec = stepSec(chart), t0 = topRow * sec;
+  if (t0 >= chart.length * sec) return;
+  const ac = audioBuf && audio();
+  let lead = 0;
+  if (ac) {
+    const LEAD = 0.05, lat = ac.outputLatency || ac.baseLatency || 0, pos = t0 - (chart.audioOffset || 0) / 1000;
+    const src = ac.createBufferSource(); src.buffer = audioBuf; src.connect(ac.destination);
+    const when = ac.currentTime + LEAD;
+    if (pos >= 0) { if (pos < audioBuf.duration) src.start(when, pos); } else src.start(when - pos);
+    audioNode = src; lead = (LEAD + lat) * 1000;
+  } else audio();
+  prev = { t0, start: performance.now() + lead, lastBeat: Math.floor(t0 / (60 / chart.bpm)) - 1 };
+  updateChrome(); invalidate();
+}
+function stopPreview() {
+  if (!prev) return;
+  prev = null; stopAudio(); updateChrome(); invalidate();
+}
+const previewTime = () => prev.t0 + (performance.now() - prev.start) / 1000;
+function tickPreview() {
+  const t = previewTime(), sec = stepSec(chart);
+  if (t >= chart.length * sec) { stopPreview(); return; }
+  if (S.sfx && S.metro && t >= 0) {
+    const b = Math.floor(t / (60 / chart.bpm));
+    if (b > prev.lastBeat) { prev.lastBeat = b; if (((b % 4) + 4) % 4 === 0) beep(1000, 20); else beep(700, 15); }
+  }
+  const row = Math.floor(t / sec), vis = Math.floor((H - GRID_TOP) / ROW_H);   // keep the playhead on screen
+  if (row < topRow || row >= topRow + vis - 1) topRow = clamp(row, 0, chart.length - 1);
+  invalidate();
+}
+function drawPlayhead(x0, gridR, top, bottom) {
+  if (!prev) return;
+  const y = top + (previewTime() / stepSec(chart) - topRow) * ROW_H;
+  if (y < top || y >= bottom) return;
+  ctx.strokeStyle = gray(255); ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x0 - 14, y); ctx.lineTo(gridR + 14, y); ctx.stroke();
+  diamond(x0 - 22, y, 5, 255, 255, 1);
+}
+// the imported song's loudness per step, drawn to the right of the grid
+function drawWave(gridR, top, bottom) {
+  if (!waveEnv) return;
+  const left = gridR + 52, maxW = Math.min(110, W - left - 12);
+  if (maxW < 24) return;
+  const sec = stepSec(chart), off = (chart.audioOffset || 0) / 1000, { rate, data } = waveEnv;
+  for (let r = topRow; r < chart.length; r++) {
+    const y = top + (r - topRow) * ROW_H;
+    if (y >= bottom) break;
+    const i0 = Math.max(0, Math.floor((r * sec - off) * rate)), i1 = Math.ceil(((r + 1) * sec - off) * rate);
+    let pk = 0;
+    for (let i = i0; i <= i1 && i < data.length; i++) if (data[i] > pk) pk = data[i];
+    if (pk > 0) rect(left, y + 2, Math.max(1, pk * maxW), ROW_H - 4, 90);
+  }
+}
+function drawEditor() {
+  const { laneW, x0, top, bottom } = geom();
+  const spb = chart.spb, measure = spb * 4, gridR = x0 + LANES * laneW;
+  const endY = top + (chart.length - topRow) * ROW_H;
+  const noteHalf = ROW_H * 0.42, barHalf = noteHalf / 3;
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, top, W, bottom - top); ctx.clip();
+  for (let r = topRow; r < chart.length; r++) {
+    const y = top + (r - topRow) * ROW_H;
+    if (y >= bottom) break;
+    let g = 40, w = 1;
+    if (r % measure === 0) { g = 200; w = 2; } else if (r % spb === 0) g = 105;
+    line(x0, y, gridR, y, g, w);
+    if (r % measure === 0) text('M' + (r / measure + 1), x0 - 10, y + ROW_H / 2, 225, 'right', 14);
+    else if (r % spb === 0) text(String((r / spb) % 4 + 1), x0 - 10, y + ROW_H / 2, 105, 'right', 14);
+    for (let l = 0; l < LANES; l++) {
+      const cx = x0 + l * laneW + laneW / 2, v = chart.rows[r][l];
+      if (v === HEAD) diamond(cx, y + ROW_H / 2, noteHalf, 255, 255, 1, l);
+      else if (v === BODY) {                       // long note: a bar ending in a hollow diamond
+        const last = r + 1 >= chart.length || chart.rows[r + 1][l] !== BODY;
+        rect(cx - barHalf, y, barHalf * 2 + 1, last ? ROW_H / 2 : ROW_H, 200, l);   // last row: stop at the diamond's centre
+        if (last) diamond(cx, y + ROW_H / 2, noteHalf * 0.66, 0, 255, 1, l);
+      }
+    }
+  }
+  if (hoverRow >= topRow && hoverRow < chart.length && hoverLane >= 0 && !dragging && !erasing && !massing && chart.rows[hoverRow][hoverLane] === EMPTY) {
+    const y = top + (hoverRow - topRow) * ROW_H;
+    diamond(x0 + hoverLane * laneW + laneW / 2, y + ROW_H / 2, noteHalf, -1, 120, 1, hoverLane);
+  }
+  drawWave(gridR, top, bottom);
+  const lineBottom = Math.min(bottom, endY);
+  if (lineBottom > top) for (let i = 0; i <= LANES; i++) vline(x0 + i * laneW, top, lineBottom, 70);
+  if (endY >= top && endY < bottom) {
+    line(x0 - 8, endY, gridR + 8, endY, 255, 3);
+    text('END', gridR + 14, endY - 9, 255, 'left', 14);
+  }
+  if (noteCount(chart) === 0 && topRow === 0) text('tap the grid to place arrows', W / 2, top + ROW_H * 3 + 15, 100, 'center', 14);
+  for (const b of chart.bass) {                       // Bass markers
+    const y = top + (b - topRow) * ROW_H + ROW_H / 2;
+    if (y < top || y >= bottom) continue;
+    line(x0 - BASS_ZONE, y, gridR + 8, y, 255, 3);
+    text('BASS', x0 - BASS_ZONE, y - 11, 255, 'left', 14);
+  }
+  if (hoverBass >= topRow && hoverBass < chart.length && !chart.bass.includes(hoverBass) && !dragging && !erasing && !massing) {
+    const y = top + (hoverBass - topRow) * ROW_H + ROW_H / 2;
+    if (y >= top && y < bottom) { line(x0 - BASS_ZONE, y, gridR + 8, y, 90, 2); text('BASS', x0 - BASS_ZONE, y - 11, 90, 'left', 14); }
+  }
+  drawPlayhead(x0, gridR, top, bottom);
+  ctx.restore();
+
+  rect(0, 0, W, top, 0);
+  line(0, top - 1, W, top - 1, 90);
+  for (let l = 0; l < LANES; l++) text(LANE_NAMES[l], x0 + l * laneW + laneW / 2, top / 2, 170, 'center', 14);
+}
+
+function scrollRows(n) {
+  const nt = clamp(topRow + n, 0, chart.length - 1);
+  if (nt !== topRow) { topRow = nt; invalidate(); }
+}
+function setHover(row, lane) {
+  if (row !== hoverRow || lane !== hoverLane) { hoverRow = row; hoverLane = lane; updateInfo(); invalidate(); }
+}
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+
+function massApply(row, lane) {
+  if (massPlace) { if (chart.rows[row][lane] === EMPTY) { chart.rows[row][lane] = HEAD; return true; } return false; }
+  return removeNoteAt(chart, row, lane);
+}
+let scrolling = false, scrollY0 = 0, scrollTop0 = 0;
+const touchLanes = new Map();
+const playLane = x => clamp(Math.floor(x / (W / 4)), 0, LANES - 1);
+cv.addEventListener('pointerdown', e => {
+  if (mode === 'play') {                                // touch play: the screen is four big lane pads
+    audio(); e.preventDefault();
+    const { x, y } = pt(e);
+    if (y < 56 && x > W - 130) { stopPlay(); return; }
+    const l = playLane(x); touchLanes.set(e.pointerId, l);
+    try { cv.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    press(P, l, e.timeStamp);
+    return;
+  }
+  if (mode === 'results') { audio(); const { x } = pt(e); if (x < W / 2) { const r = P.startRow; startPlay(r); } else stopPlay(); return; }
+  if (mode !== 'edit' || e.button !== 0) return;
+  audio();
+  if (mtool === 'scroll') { scrolling = true; scrollY0 = pt(e).y; scrollTop0 = topRow; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } return; }
+  const { x, y } = pt(e), c = cellAt(x, y);
+  const br = bassRowAt(x, y);
+  if (br >= 0) {                                       // click left of the grid: place / remove a Bass marker
+    const i = chart.bass.indexOf(br);
+    if (i >= 0) chart.bass.splice(i, 1); else { chart.bass.push(br); chart.bass.sort((a, b) => a - b); }
+    hoverBass = br; markDirty(); return;
+  }
+  if (!c) return;
+  if (massHeld(e)) {                                   // mass place (from an empty cell) or mass delete (from a note)
+    massing = true; massPlace = chart.rows[c.row][c.lane] === EMPTY; lastR = c.row; lastL = c.lane;
+    massApply(c.row, c.lane);
+  } else if (chart.rows[c.row][c.lane] === EMPTY) { dragging = true; dragLane = c.lane; dragHead = c.row; chart.rows[c.row][c.lane] = HEAD; }
+  else { erasing = true; removeNoteAt(chart, c.row, c.lane); }
+  cv.setPointerCapture(e.pointerId);
+  markDirty();
+});
+cv.addEventListener('pointermove', e => {
+  if (mode !== 'edit') return;
+  const { x, y } = pt(e);
+  if (scrolling) { const nt = clamp(scrollTop0 - Math.round((y - scrollY0) / ROW_H), 0, chart.length - 1); if (nt !== topRow) { topRow = nt; invalidate(); } return; }
+  if (massing) {                                       // walk every cell between the last and current position
+    const { laneW, x0 } = geom();
+    const lane = clamp(Math.floor((x - x0) / laneW), 0, LANES - 1), row = rowAtY(y);
+    let changed = false;
+    const n = Math.max(Math.abs(row - lastR), Math.abs(lane - lastL));
+    for (let i = 0; i <= n; i++) {
+      const f = n ? i / n : 0;
+      if (massApply(Math.round(lastR + (row - lastR) * f), Math.round(lastL + (lane - lastL) * f))) changed = true;
+    }
+    lastR = row; lastL = lane;
+    if (changed) markDirty();
+    return;
+  }
+  if (dragging) { if (setHoldEnd(chart, dragHead, dragLane, rowAtY(y))) markDirty(); return; }
+  const c = cellAt(x, y);
+  const hb = erasing ? -1 : bassRowAt(x, y);
+  if (hb !== hoverBass) { hoverBass = hb; invalidate(); }
+  if (erasing) { if (c && chart.rows[c.row][c.lane] !== EMPTY) { removeNoteAt(chart, c.row, c.lane); markDirty(); } return; }
+  setHover(c ? c.row : -1, c ? c.lane : -1);
+});
+const endDrag = () => { scrolling = false; if (dragging || erasing || massing) { dragging = erasing = massing = false; invalidate(); } };
+cv.addEventListener('pointerup', e => { touchLanes.delete(e.pointerId); endDrag(); });
+cv.addEventListener('pointercancel', e => { touchLanes.delete(e.pointerId); endDrag(); });
+cv.addEventListener('pointerleave', () => { hoverBass = -1; if (!dragging && !erasing && !massing) setHover(-1, -1); });
+cv.addEventListener('wheel', e => { if (mode === 'edit') { e.preventDefault(); scrollRows(Math.sign(e.deltaY) * 3); } }, { passive: false });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ======================================================================
+   Play mode
+   ====================================================================== */
+const LEAD_IN = 3.0;
+const PENDING = 0, HIT = 1, MISSED = 2, HOLDING = 3, HOLD_DONE = 4, HOLD_DROPPED = 5;
+
+function laneHeld(l) { for (const v of touchLanes.values()) if (v === l) return true; return S.keys[l].some(c => c && held.has(c)); }
+
+function startPlay(from) {
+  stopPreview();
+  if (noteCount(chart) === 0) { alert('Add some arrows first (click the grid), then test the chart.'); return; }
+  const sec = stepSec(chart);
+  const p = {
+    notes: [], fp: 0, startRow: from, pxs: 100 + 60 * S.speed, beatSec: 60 / chart.bpm,
+    score: 0, combo: 0, maxCombo: 0, counts: [0, 0, 0, 0], holdsOK: 0, holdsTotal: 0,
+    weight: 0, judged: 0, total: 0, lastHit: [0, 0, 0, 0], jText: '', jDetail: '', jAt: -1e9, done: false,
+  };
+  let end = 0;
+  for (let r = from; r < chart.length; r++)
+    for (let l = 0; l < LANES; l++) {
+      if (chart.rows[r][l] !== HEAD) continue;
+      const n = { lane: l, t: r * sec, tEnd: r * sec, hold: false, state: PENDING };
+      const e = holdEnd(chart, r, l);
+      if (e > r) { n.hold = true; n.tEnd = e * sec; p.holdsTotal++; }
+      end = Math.max(end, n.tEnd);
+      p.notes.push(n);
+    }
+  if (!p.notes.length) { alert('There are no arrows at or after the top visible row.'); return; }
+  p.total = p.notes.length;
+  p.startT = from * sec; p.t0 = p.startT - LEAD_IN; p.endT = end + 1.0;
+  p.lastBeat = Math.floor(p.t0 / p.beatSec) - 1;
+  const ac = audioBuf && audio();
+  stopAudio();
+  let lead = 0;
+  if (ac) {                                                // song 0:00 plays at chart time audioOffset
+    const LEAD = 0.05, lat = (ac.outputLatency || ac.baseLatency || 0), pos = p.t0 - (chart.audioOffset || 0) / 1000;
+    const src = ac.createBufferSource(); src.buffer = audioBuf; src.connect(ac.destination);
+    const when = ac.currentTime + LEAD;
+    if (pos >= 0) { if (pos < audioBuf.duration) src.start(when, pos); } else src.start(when - pos);
+    audioNode = src; lead = (LEAD + lat) * 1000;
+  }
+  p.start = performance.now() + lead;
+  p.now = () => p.t0 + (performance.now() - p.start) / 1000;
+  P = p; mode = 'play'; dragging = erasing = massing = false;
+  document.body.classList.add('play');
+  resize(); invalidate();
+}
+function stopPlay() {
+  stopAudio(); touchLanes.clear();
+  mode = 'edit'; P = null;
+  document.body.classList.remove('play');
+  resize(); invalidate();
+}
+const accuracy = p => p.judged === 0 ? 100 : p.weight / p.judged * 100;
+
+function press(p, l, atMs) {
+  const t = p.t0 + (atMs - p.start) / 1000 - S.offset / 1000, hw = winHit();
+  for (let i = p.fp; i < p.notes.length; i++) {
+    const n = p.notes[i];
+    if (n.t > t + hw) break;
+    if (n.state !== PENDING || n.lane !== l) continue;
+    const dt = t - n.t, ad = Math.abs(dt);
+    if (ad > hw) continue;
+    n.state = n.hold ? HOLDING : HIT;
+    let k, name, w, pts;
+    if (ad <= winPerfect()) { k = 0; name = 'PERFECT'; w = 1; pts = 300; }
+    else if (ad <= winGood()) { k = 1; name = 'GOOD'; w = 0.75; pts = 200; }
+    else { k = 2; name = 'BAD'; w = 0.4; pts = 100; }
+    p.counts[k]++; p.weight += w; p.judged++; p.score += pts; p.combo++;
+    p.maxCombo = Math.max(p.maxCombo, p.combo);
+    p.lastHit[l] = atMs; p.jText = name; p.jAt = atMs;
+    const ms = Math.round(dt * 1000);
+    p.jDetail = ms < 0 ? `${-ms} ms early` : ms > 0 ? `${ms} ms late` : 'on time';
+    if (S.sfx && S.hit) beep(1500, 10);
+    return;
+  }
+}
+function finishHold(p, n, ok) {
+  if (ok) { n.state = HOLD_DONE; p.holdsOK++; p.score += 100; p.jText = 'HOLD'; }
+  else { n.state = HOLD_DROPPED; p.combo = 0; p.jText = 'DROPPED'; }
+  p.jDetail = ''; p.jAt = performance.now();
+}
+function tick(p) {
+  const t = p.now() - S.offset / 1000, hw = winHit();
+  while (p.fp < p.notes.length) {
+    const n = p.notes[p.fp];
+    if (n.state !== PENDING) { p.fp++; continue; }
+    if (n.t < t - hw) {
+      n.state = MISSED; p.counts[3]++; p.judged++; p.combo = 0;
+      p.jText = 'MISS'; p.jDetail = ''; p.jAt = performance.now(); p.fp++; continue;
+    }
+    break;
+  }
+  for (const n of p.notes) {                      // long notes: done at the tail, dropped if released early
+    if (n.t > t) break;
+    if (n.state !== HOLDING) continue;
+    if (t >= n.tEnd) finishHold(p, n, true);
+    else if (!laneHeld(n.lane)) finishHold(p, n, t >= n.tEnd - winGood());
+  }
+  if (S.sfx && S.metro) {
+    const b = Math.floor(p.now() / p.beatSec);
+    if (b > p.lastBeat) { p.lastBeat = b; if (((b % 4) + 4) % 4 === 0) beep(1000, 20); else beep(700, 15); }
+  }
+  if (p.now() > p.endT) { p.done = true; mode = 'results'; stopAudio(); invalidate(); }
+}
+
+function drawPlay() {
+  const p = P, t = p.now(), nowMs = performance.now();
+  const laneW = clamp(W / 5, 40, 100), x0 = (W - LANES * laneW) / 2;
+  const half = laneW * 0.3, sw = Math.max(2, half / 3), down = S.direction === 1;
+  let recvY = 150, sgn = 1, jy = H - 170, comboY = H - 78, labelY = recvY - half - 30;
+  if (down) { recvY = H - 120; sgn = -1; jy = 150; comboY = 240; labelY = recvY + half + 22; }
+  const yOf = nt => recvY + sgn * (nt - t) * p.pxs, cx = l => x0 + l * laneW + laneW / 2;
+  const ampX = laneW * 0.45, ampY = 38;
+  let rx = 0, ry = 0;
+  if (S.extreme) { const [fx, fy] = extremeRecv(t); rx = fx * ampX; ry = fy * ampY; }
+  const bo = [[0, 0], [0, 0], [0, 0], [0, 0]], btau = bassTau(chart.bass, stepSec(chart), t);
+  if (btau >= 0) for (let l = 0; l < LANES; l++) {                  // gentler without Extreme Mechanics
+    const amp = laneW * (S.extreme ? 0.55 : 0.22), [fx, fy] = bassOffset(btau, l, S.extreme ? 1.5 : 1);
+    bo[l] = [fx * amp, fy * amp];
+  }
+  const posOf = (l, nt, holding) => {
+    let x, y;
+    if (!S.extreme) { x = cx(l); y = holding ? recvY : yOf(nt); }
+    else if (holding) { x = cx(l) + rx; y = recvY + ry; }
+    else { const dt = nt - t; x = cx(l) + rx + extremeSway(dt) * ampX; y = recvY + ry + sgn * dt * p.pxs; }
+    return [x + bo[l][0], y + bo[l][1]];
+  };
+
+  for (let l = 0; l < LANES; l++) text(LANE_NAMES[l], cx(l), labelY, 120, 'center', 14);
+  for (const n of p.notes) {
+    if (n.state === HIT || n.state === HOLD_DONE) continue;
+    const holding = n.state === HOLDING;
+    const [x, yh] = posOf(n.lane, n.t, holding);
+    const pad = half + laneW + (S.extreme ? ampY : 0);
+    if ((!down && yh > H + pad) || (down && yh < -pad)) break;
+    let xt = x, yt = yh;
+    if (n.hold) [xt, yt] = posOf(n.lane, n.tEnd, false);
+    const lo = Math.min(yh, yt), hi = Math.max(yh, yt);
+    if (hi < -pad || lo > H + pad) continue;
+    let bodyG = 150, headG = 255, lineG = 255;
+    if (holding) bodyG = 255;
+    else if (n.state === MISSED || n.state === HOLD_DROPPED) { bodyG = 60; headG = 60; lineG = 110; }
+    if (n.hold) {
+      if (!S.extreme) rect(x - sw, lo, sw * 2 + 1, hi - lo, bodyG, n.lane);
+      else {                                         // the tail follows the same swaying path
+        ctx.strokeStyle = gray(bodyG, n.lane); ctx.lineWidth = sw * 2 + 1; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x, yh);
+        for (let k = 1; k <= 24; k++) {
+          const nt = holding ? t + (n.tEnd - t) * k / 24 : n.t + (n.tEnd - n.t) * k / 24;
+          const [qx, qy] = k === 24 ? [xt, yt] : posOf(n.lane, nt, false);
+          ctx.lineTo(qx, qy);
+        }
+        ctx.stroke();
+      }
+      diamond(xt, yt, half / 2 + 1, bodyG, lineG, 1, n.lane);
+    }
+    diamond(x, yh, half, headG, lineG, 1, n.lane);
+  }
+  for (let l = 0; l < LANES; l++) {                 // receptors
+    let fill = -1;
+    if (laneHeld(l)) fill = 70;
+    if (nowMs - p.lastHit[l] < 90) fill = 210;
+    diamond(cx(l) + rx + bo[l][0], recvY + ry + bo[l][1], half, fill, 235, 2, l);
+  }
+
+  text('SCORE ' + p.score, 12, 18, 255);
+  text('ACC   ' + accuracy(p).toFixed(2) + '%', 12, 40, 200);
+  text('COMBO ' + p.combo, 12, 62, 200);
+  text('Back', W - 12, 18, 110, 'right');
+  if (t < p.startT) {
+    const n = Math.ceil(p.startT - t);
+    if (n >= 1 && n <= 3) text(String(n), W / 2, H / 2, 255, 'center', 64, 'bold');
+  }
+  if (nowMs - p.jAt < 600 && p.jText) {
+    text(p.jText, W / 2, jy, judgeColor(p.jText), 'center', 26);
+    if (S.showMs) text(p.jDetail, W / 2, jy + 32, 150, 'center', 16);
+  }
+  if (p.combo >= 2) text(String(p.combo), W / 2, comboY, 200, 'center', 46, 'bold');
+  if (p.endT > p.startT) rect(0, H - 4, W * clamp((t - p.startT) / (p.endT - p.startT), 0, 1), 4, 200);
+}
+function drawResults() {
+  const p = P; let y = H / 2 - 190;
+  text('RESULTS', W / 2, y, 255, 'center', 46, 'bold'); y += 62;
+  text(displayName().replace(/\.achar$/i, ''), W / 2, y, 150, 'center', 24); y += 50;
+  const rows = [
+    `SCORE      ${p.score}`, `ACCURACY   ${accuracy(p).toFixed(2)}%`, `MAX COMBO  ${p.maxCombo} / ${p.total}`,
+    `LONG NOTES ${p.holdsOK} / ${p.holdsTotal}`, '',
+    `PERFECT    ${p.counts[0]}`, `GOOD       ${p.counts[1]}`, `BAD        ${p.counts[2]}`, `MISS       ${p.counts[3]}`,
+  ];
+  for (const r of rows) { text(r, W / 2 - 140, y, 235, 'left', 22); y += 30; }
+  text('Tap left: retry      Tap right: editor', W / 2, y + 24, 130, 'center', 16);
+}
+
+/* ======================================================================
+   Frame loop
+   ====================================================================== */
+function frame() {
+  if (mode === 'play') {
+    tick(P);
+    if (mode === 'play') { rect(0, 0, W, H, 0); drawPlay(); }
+  }
+  if (mode === 'results' && needDraw) { rect(0, 0, W, H, 0); drawResults(); needDraw = false; }
+  if (mode === 'edit' && prev) tickPreview();
+  if (mode === 'edit' && needDraw) { rect(0, 0, W, H, 0); drawEditor(); needDraw = false; }
+  requestAnimationFrame(frame);
+}
+
+/* ======================================================================
+   Files
+   ====================================================================== */
+function confirmDiscard() { return !chart.dirty || confirm('You have unsaved changes. Discard them?'); }
+function adopt(c, fileName, handle) {
+  c.fileName = fileName || ''; c.handle = handle || null; c.dirty = false;
+  stopPreview(); resetAudio(); chart = c; topRow = 0; hoverRow = hoverLane = -1;
+  updateChrome(); invalidate();
+}
+async function openText(text, fileName, handle) {
+  try { adopt(parseChart(text), fileName, handle); }
+  catch (err) { alert("Couldn't open the chart:\n" + err.message); }
+}
+function openChart() { if (confirmDiscard()) document.getElementById('file').click(); }
+document.getElementById('file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f) openText(await f.text(), f.name);
+});
+async function saveChart(as) {
+  const txt = encode(chart);
+  let name = chart.fileName || 'chart.achar';
+  if (window.showSaveFilePicker) {
+    try {
+      let h = chart.handle;
+      if (!h || as) h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Arrow Chart', accept: { 'text/plain': ['.achar'] } }] });
+      const w = await h.createWritable(); await w.write(txt); await w.close();
+      chart.handle = h; chart.fileName = h.name; chart.name = h.name.replace(/\.achar$/i, ''); chart.dirty = false;
+      updateChrome(); return true;
+    } catch (err) { if (err && err.name === 'AbortError') return false; /* otherwise fall back to a download */ }
+  }
+  if (!chart.fileName || as) {
+    const n = prompt('Save as (file name):', name.replace(/\.achar$/i, ''));
+    if (!n) return false;
+    name = n.replace(/\.achar$/i, '') + '.achar';
+  }
+  chart.fileName = name; chart.name = name.replace(/\.achar$/i, '');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([encode(chart)], { type: 'text/plain' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  chart.dirty = false; updateChrome(); return true;
+}
+let dragDepth = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; document.getElementById('drop').classList.add('show'); });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.getElementById('drop').classList.remove('show'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', async e => {
+  e.preventDefault(); dragDepth = 0; document.getElementById('drop').classList.remove('show');
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  if (isAudioFile(f)) { if (mode === 'edit') importAudioFile(f); }
+  else if (confirmDiscard()) openText(await f.text(), f.name);
+});
+addEventListener('beforeunload', e => { if (chart.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ======================================================================
+   Toolbar actions
+   ====================================================================== */
+function doAction(a, shift) {
+  const amt = shift ? 10 : 1;
+  if (['new', 'open', 'test', 'testhere', 'settings', 'audio', 'audio-remove', 'library'].includes(a)) stopPreview();
+  switch (a) {
+    case 'new': if (confirmDiscard()) { resetAudio(); chart = newChart(); topRow = 0; updateChrome(); invalidate(); } break;
+    case 'open': openChart(); break;
+    case 'save': saveChart(false); break;
+    case 'saveas': saveChart(true); break;
+    case 'test': startPlay(0); break;
+    case 'testhere': startPlay(topRow); break;
+    case 'bpm-': chart.bpm = clamp(chart.bpm - amt, 20, 400); markDirty(); break;
+    case 'bpm+': chart.bpm = clamp(chart.bpm + amt, 20, 400); markDirty(); break;
+    case 'spb-': { let i = SPB.indexOf(chart.spb); if (i < 0) i = SPB.findLastIndex(s => s < chart.spb) + 1; chart.spb = SPB[clamp(i - 1, 0, SPB.length - 1)]; markDirty(); break; }
+    case 'spb+': { const i = SPB.findIndex(s => s > chart.spb); chart.spb = SPB[i < 0 ? SPB.length - 1 : i]; markDirty(); break; }
+    case 'len-': {
+      const m = chart.spb * 4, minLen = Math.ceil((lastNote(chart) + 1) / m) * m;
+      const n = Math.max(m, minLen, chart.length - m);
+      if (n < chart.length) { setLength(chart, n); topRow = clamp(topRow, 0, chart.length - 1); markDirty(); }
+      break;
+    }
+    case 'len+': setLength(chart, chart.length + chart.spb * 4); markDirty(); break;
+    case 'sfx': S.sfx = !S.sfx; if (S.sfx) beep(1200, 15); saveSettings(); updateChrome(); renderSettings(); break;
+    case 'theme': S.theme = (S.theme + 1) % THEMES.length; saveSettings(); applyTheme(); renderSettings(); break;
+    case 'preview': if (prev) stopPreview(); else startPreview(); break;
+    case 'library': openLibrary(); break;
+    case 'tool': mtool = mtool === 'place' ? 'mass' : mtool === 'mass' ? 'scroll' : 'place';
+      document.getElementById('b-tool').textContent = 'Tool: ' + { place: 'Place', mass: 'Mass', scroll: 'Scroll' }[mtool];
+      document.getElementById('hint').textContent = HINTS[mtool]; break;
+    case 'more': document.body.classList.toggle('more'); document.getElementById('b-more').classList.toggle('on'); resize(); break;
+    case 'audio': document.getElementById('audiofile').click(); break;
+    case 'audio-remove': if (chart.audio) removeAudio(); break;
+    case 'aoff-': chart.audioOffset = clamp((chart.audioOffset || 0) - (shift ? 100 : 10), -30000, 30000); markDirty(); break;
+    case 'aoff+': chart.audioOffset = clamp((chart.audioOffset || 0) + (shift ? 100 : 10), -30000, 30000); markDirty(); break;
+    case 'settings': openSettings(); break;
+  }
+  if (a === 'theme') updateChrome();
+}
+let repT = null, repI = null, repFired = false;
+const clearRep = () => { clearTimeout(repT); clearInterval(repI); repT = repI = null; };
+document.querySelector('header').addEventListener('pointerdown', e => {      // hold a - / + button to keep stepping (faster after a second)
+  const b = e.target.closest('button'); if (!b || !/^(bpm|spb|len|aoff)[-+]$/.test(b.dataset.act || '')) return;
+  clearRep(); repFired = false;
+  repT = setTimeout(() => {
+    const t0 = performance.now();
+    repI = setInterval(() => { repFired = true; doAction(b.dataset.act, performance.now() - t0 > 1000); }, 90);
+  }, 350);
+});
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.querySelector('header').addEventListener(ev, clearRep);
+document.querySelector('header').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (repFired) { repFired = false; return; }
+  audio(); doAction(b.dataset.act, e.shiftKey); b.blur();
+});
+
+/* ======================================================================
+   Settings screen
+   ====================================================================== */
+const setEl = document.getElementById('settings');
+let settingsOpen = false, bindSlot = -1;
+function seg(act, opts, sel) {
+  return `<div class="seg">${opts.map((o, i) => `<button data-sa="${act}" data-arg="${i}" class="${i === sel ? 'on' : ''}">${o}</button>`).join('')}</div>`;
+}
+function stepper(dec, inc, val) {
+  return `<div class="seg"><button data-sa="${dec}">-</button><span class="val" style="align-self:center">${val}</span><button data-sa="${inc}">+</button></div>`;
+}
+function renderSettings() {
+  if (!settingsOpen) return;
+  const OO = ['Off', 'On'], b = v => v ? 1 : 0;
+  const ms = x => Math.round(x * 1000);
+  let keyRows = '';
+  for (let l = 0; l < LANES; l++) {
+    keyRows += `<span>${LANE_NAMES[l]}</span>`;
+    for (let s = 0; s < 2; s++) {
+      const idx = l * 2 + s, sel = bindSlot === idx;
+      keyRows += `<button data-sa="bind" data-arg="${idx}" class="${sel ? 'on' : ''}">${sel ? 'press key' : keyName(S.keys[l][s])}</button>`;
+    }
+  }
+  setEl.innerHTML = `
+    <div class="shead"><h1>SETTINGS</h1><button data-sa="back">Back (Esc)</button></div>
+    <div class="cols">
+      <div class="col">
+        <h2>LOOK</h2>
+        <div class="srow"><label>Theme</label>${seg('theme', THEMES, S.theme)}</div>
+        <div class="srow"><label>Arrow shape</label>${seg('shape', SHAPES, S.shape)}</div>
+        <div class="srow"><label>Extreme Mechanics</label>${seg('extreme', OO, b(S.extreme))}<span class="hint">Receptors fly a figure eight; arrows sway in</span></div>
+        <div class="srow"><label>Scroll direction</label>${seg('dir', ['Up', 'Down'], S.direction)}</div>
+        <div class="srow"><label>Scroll speed</label>${stepper('spd-', 'spd+', S.speed)}</div>
+        <h2>TIMING</h2>
+        <div class="srow"><label>Timing windows</label>${seg('timing', TIMING, S.timing)}
+          <span class="hint">P ±${ms(winPerfect())}  G ±${ms(winGood())}  B ±${ms(winHit())} ms</span></div>
+        <div class="srow"><label>Input offset (ms)</label>${stepper('off-', 'off+', (S.offset > 0 ? '+' : '') + S.offset)}
+          <span class="hint">Positive = you tend to hit late</span></div>
+        <h2>SOUND</h2>
+        <div class="srow"><label>Sound effects</label>${seg('sfx', OO, b(S.sfx))}<span class="hint">Master switch</span></div>
+        <div class="srow"><label>Hit sound</label>${seg('hit', OO, b(S.hit))}</div>
+        <div class="srow"><label>Metronome</label>${seg('metro', OO, b(S.metro))}</div>
+        <h2>DISPLAY</h2>
+        <div class="srow"><label>Show hit timing</label>${seg('showms', OO, b(S.showMs))}</div>
+        <div class="srow"><button data-sa="reset">Reset to defaults</button></div>
+      </div>
+      <div class="col">
+        <h2>TOUCH CONTROLS</h2>
+        <div class="hint" style="line-height:1.6">
+          EDITING<br>
+          Tool: Place - tap a cell for an arrow, drag down for a long note, tap an arrow to remove it.<br>
+          Tool: Mass - drag across cells to place or delete many at once.<br>
+          Tool: Scroll - drag to move through the chart.<br>
+          Tap the strip left of the grid to drop a Bass marker (tap it again to remove it).<br>
+          Hold a - / + button to keep stepping. More shows the file, BPM and audio rows.<br><br>
+          PLAYING<br>
+          The screen is four lane pads (left to right). Tap, or hold for long notes.<br>
+          Tap Back (top right) to leave. On the results screen tap the left half to retry, the right half for the editor.<br><br>
+          A keyboard still works too.
+        </div>
+      </div>
+      </div>
+    </div>`;
+}
+function openSettings() { settingsOpen = true; bindSlot = -1; setEl.classList.add('open'); renderSettings(); }
+function closeSettings() { settingsOpen = false; bindSlot = -1; setEl.classList.remove('open'); saveSettings(); updateChrome(); invalidate(); }
+setEl.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  audio();
+  const a = b.dataset.sa, arg = +b.dataset.arg, step = e.shiftKey ? 25 : 5;
+  b.blur();
+  switch (a) {
+    case 'back': closeSettings(); return;
+    case 'theme': S.theme = clamp(arg, 0, THEMES.length - 1); applyTheme(); break;
+    case 'shape': S.shape = clamp(arg, 0, SHAPES.length - 1); break;
+    case 'extreme': S.extreme = arg === 1; break;
+    case 'dir': S.direction = clamp(arg, 0, 1); break;
+    case 'spd-': S.speed = clamp(S.speed - 1, 1, 10); break;
+    case 'spd+': S.speed = clamp(S.speed + 1, 1, 10); break;
+    case 'timing': S.timing = clamp(arg, 0, 2); break;
+    case 'off-': S.offset = clamp(S.offset - step, -200, 200); break;
+    case 'off+': S.offset = clamp(S.offset + step, -200, 200); break;
+    case 'sfx': S.sfx = arg === 1; if (S.sfx) beep(1200, 15); break;
+    case 'hit': S.hit = arg === 1; if (S.hit && S.sfx) beep(1500, 12); break;
+    case 'metro': S.metro = arg === 1; if (S.metro && S.sfx) beep(800, 18); break;
+    case 'showms': S.showMs = arg === 1; break;
+    case 'bind': bindSlot = arg; renderSettings(); return;
+    case 'reset':
+      if (confirm('Reset all settings (theme, keys, timing...) to their defaults?')) { S = JSON.parse(JSON.stringify(DEFAULTS)); applyTheme(); }
+      break;
+  }
+  saveSettings(); updateChrome(); renderSettings();
+});
+
+/* ======================================================================
+   Keyboard
+   ====================================================================== */
+addEventListener('keydown', e => {
+  audio();
+  if (bindSlot >= 0) {                                  // waiting for a key to bind
+    e.preventDefault(); e.stopPropagation();
+    if (e.code === 'Escape') bindSlot = -1;
+    else if (bindSlot >= ED_BASE) {
+      const id = ED[bindSlot - ED_BASE].id;
+      if (e.code === 'Delete') { S.ed[id] = { code: '', ctrl: false, shift: false }; bindSlot = -1; saveSettings(); }
+      else if (edBindable(e.code)) { assignEd(id, { code: e.code, ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey }); bindSlot = -1; saveSettings(); }
+    }
+    else if (e.code === 'Delete') { if (bindSlot === MASS_SLOT) S.massKey = ''; else S.keys[bindSlot >> 1][bindSlot & 1] = ''; bindSlot = -1; saveSettings(); }
+    else if (bindSlot === MASS_SLOT ? massBindable(e.code) : bindable(e.code)) {
+      if (bindSlot === MASS_SLOT) S.massKey = normMass(e.code); else assignKey(bindSlot, e.code);
+      bindSlot = -1; saveSettings();
+    }
+    renderSettings(); return;
+  }
+  if (settingsOpen) { if (e.code === 'Escape') closeSettings(); return; }
+  if (libraryOpen) { if (e.code === 'Escape') closeLibrary(); return; }
+  held.add(e.code);
+  if (mode === 'play') {
+    if (e.code === 'Escape') { e.preventDefault(); stopPlay(); return; }
+    const l = laneForCode(e.code);
+    if (l >= 0 || e.code === 'Space') e.preventDefault();
+    if (l >= 0 && !e.repeat) press(P, l, e.timeStamp);
+    return;
+  }
+  if (mode === 'results') {
+    if (e.code === 'Escape') { e.preventDefault(); stopPlay(); }
+    else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR') { e.preventDefault(); const r = P.startRow; startPlay(r); }
+    return;
+  }
+  if (e.altKey) return;
+  if (e.code === 'Escape' && prev) { e.preventDefault(); stopPreview(); return; }
+  const hit = edMatch(e.code, e.ctrlKey || e.metaKey, e.shiftKey);
+  if (hit) {
+    e.preventDefault();
+    if (!e.repeat || hit.e.step) doAction(hit.e.act, hit.big);
+    return;
+  }
+  if (e.ctrlKey || e.metaKey) return;
+  switch (e.code) {
+    case 'ArrowUp': e.preventDefault(); scrollRows(-1); break;
+    case 'ArrowDown': e.preventDefault(); scrollRows(1); break;
+    case 'PageUp': e.preventDefault(); scrollRows(-16); break;
+    case 'PageDown': e.preventDefault(); scrollRows(16); break;
+    case 'Home': e.preventDefault(); scrollRows(-chart.length); break;
+    case 'End': e.preventDefault(); scrollRows(chart.length); break;
+  }
+});
+addEventListener('keyup', e => held.delete(e.code));
+addEventListener('blur', () => held.clear());
+addEventListener('resize', resize);
+
+/* ====================================================================== */
+loadSettings();
+applyTheme();
+updateChrome();
+resize();
+requestAnimationFrame(frame);
+// handy for testing in the console
+window.ACHAR = { get chart() { return chart; }, get P() { return P; }, get S() { return S; }, encode, parseChart, newChart, setHoldEnd, removeNoteAt, holdEnd, startPlay, press, doAction, LIBRARY, bassRadius, bassOffset, bassTau, get prev() { return prev; }, previewTime, shapePoly, ED, edMatch, bindName, get audioBuf() { return audioBuf; }, get waveEnv() { return waveEnv; }, importAudioFile };
+})();
+</script>
+</body>
+</html>
